@@ -32,7 +32,9 @@ provision a database, register a device or deliver a push.
    one transaction using a bounded batch insert for the outbox. A stale revision, failed insert or changed preferences
    cannot produce a partially committed transition. An ambiguous acknowledgement
    is resolved through a fresh read of the durable cursor. Changing preferences
-   cancels pending entries for that scope without affecting other scopes.
+   cancels pending entries for that scope without affecting other scopes. An
+   explicit opt-out still succeeds if earlier saved preferences are corrupt;
+   enabling from corrupt data requires review.
 
 Only the current IDs, source, internal account/subreddit and chosen filter
 preferences are persisted. Raw titles, messages, report text, author/moderator

@@ -279,12 +279,20 @@ func (s *Store) SetPreferences(ctx context.Context, scope polling.Scope, prefs p
 	}
 	// Compare normalized values, not PostgreSQL's JSON whitespace/key order.
 	var old polling.Preferences
-	if json.Unmarshal([]byte(current), &old) != nil {
-		return polling.ErrInvalid
+	var currentEncoded string
+	oldErr := json.Unmarshal([]byte(current), &old)
+	if oldErr == nil {
+		currentEncoded, oldErr = encodePrefs(scope, old)
 	}
-	currentEncoded, err := encodePrefs(scope, old)
-	if err != nil {
-		return err
+	if oldErr != nil {
+		// An explicit opt-out must remain effective even when previously
+		// stored preference data is corrupt. Enabling from that state needs
+		// review; disabling writes a valid disabled state and cancels pending
+		// events in the same transaction.
+		if prefs.Enabled {
+			return polling.ErrInvalid
+		}
+		currentEncoded = ""
 	}
 	if encoded != currentEncoded {
 		if _, err = tx.ExecContext(ctx, `

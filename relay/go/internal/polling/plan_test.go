@@ -4,7 +4,9 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"math/rand"
 	"reflect"
+	"sort"
 	"strings"
 	"testing"
 )
@@ -382,5 +384,120 @@ func BenchmarkLargeSnapshot(b *testing.B) {
 		if err != nil || len(result.Notifications) != 1 {
 			b.Fatal("incorrect large snapshot")
 		}
+	}
+}
+
+func TestNormalizedPreferenceCannotExpandPastStorageBound(t *testing.T) {
+	raw := strings.Repeat("Ⱥ", MaxReasonBytes/2)
+	if len(raw) != MaxReasonBytes || len(strings.ToLower(raw)) <= MaxReasonBytes {
+		t.Fatal("invalid expansion fixture")
+	}
+	if _, err := NormalizePreferences(Queue, Preferences{Enabled: true, ReportReasons: []string{raw}}); !errors.Is(err, ErrInvalid) {
+		t.Fatal("case normalization admitted a filter that cannot be read back")
+	}
+	valid := strings.Repeat("Ⱥ", MaxReasonBytes/4)
+	normalized, err := NormalizePreferences(Queue, Preferences{Enabled: true, ReportReasons: []string{valid}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	again, err := NormalizePreferences(Queue, normalized)
+	if err != nil || !reflect.DeepEqual(again, normalized) {
+		t.Fatalf("valid preference not idempotent: %v", err)
+	}
+}
+
+// Compare the planner against a deliberately independent set model over
+// thousands of persisted, interleaved account/source observations.
+func TestModelBasedPollHistory(t *testing.T) {
+	rng := rand.New(rand.NewSource(20261226))
+	type state struct {
+		cursor   *Cursor
+		observed map[string]bool
+		keys     map[string]bool
+		sequence uint64
+	}
+	const scopes = 16
+	states := make([]state, scopes)
+	for i := range states {
+		states[i].keys = make(map[string]bool)
+	}
+	for step := 0; step < 6400; step++ {
+		index := rng.Intn(scopes)
+		st := &states[index]
+		kind := Queue
+		if index%2 != 0 {
+			kind = Modmail
+		}
+		scope := Scope{AccountID: fmt.Sprintf("acct-%d", index/4), Subreddit: fmt.Sprintf("sub%d", index%4), Kind: kind}
+		st.sequence++
+		prefs := Preferences{Enabled: rng.Intn(3) != 0}
+		filter := kind == Queue && rng.Intn(2) == 0
+		if filter {
+			prefs.ReportReasons = []string{"spam"}
+		}
+		listing := Snapshot{Scope: scope, Sequence: st.sequence, Complete: rng.Intn(10) != 0}
+		present := map[string]bool{}
+		matching := map[string]bool{}
+		for i := 0; i < rng.Intn(80); i++ {
+			id := fmt.Sprintf("id%03d", rng.Intn(100))
+			item := Item{ID: id}
+			match := !filter
+			if kind == Queue {
+				if rng.Intn(3) == 0 {
+					item.ReportReasons = []string{" SpAm "}
+					match = true
+				} else {
+					item.ReportReasons = []string{"other"}
+				}
+			}
+			listing.Items = append(listing.Items, item)
+			present[id] = true
+			if match {
+				matching[id] = true
+			}
+		}
+		result, err := Plan(st.cursor, listing, prefs)
+		if !listing.Complete {
+			if !errors.Is(err, ErrIncomplete) || !reflect.DeepEqual(result, Transition{}) {
+				t.Fatalf("partial poll at %d committed: %v", step, err)
+			}
+			continue
+		}
+		if err != nil {
+			t.Fatalf("step %d: %v", step, err)
+		}
+		expectedIDs := make([]string, 0, len(present))
+		expectedNotifications := []string{}
+		for id := range present {
+			expectedIDs = append(expectedIDs, id)
+			if st.observed != nil && prefs.Enabled && !st.observed[id] && matching[id] {
+				expectedNotifications = append(expectedNotifications, id)
+			}
+		}
+		sort.Strings(expectedIDs)
+		sort.Strings(expectedNotifications)
+		assertIDs(t, result.Next.IDs, expectedIDs)
+		assertIDs(t, notificationIDs(result), expectedNotifications)
+		for _, n := range result.Notifications {
+			if st.keys[n.Key] {
+				t.Fatalf("duplicate event key on step %d", step)
+			}
+			st.keys[n.Key] = true
+		}
+		// Compare an exact retry from the previous durable cursor.
+		retry, err := Plan(st.cursor, listing, prefs)
+		if err != nil || !reflect.DeepEqual(result, retry) {
+			t.Fatalf("nondeterministic retry: %v", err)
+		}
+		serialized, err := json.Marshal(result.Next)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var recovered Cursor
+		if err := json.Unmarshal(serialized, &recovered); err != nil {
+			t.Fatal(err)
+		}
+		st.cursor = &recovered
+		st.observed = present
 	}
 }

@@ -699,3 +699,76 @@ func TestPostgresLargeQueueTransition(t *testing.T) {
 		t.Fatalf("large retry duplicated events: count=%d err=%v", len(repeat.Notifications), err)
 	}
 }
+
+func TestPostgresOptOutRepairsCorruptPreferencesAndCancelsOnlyPending(t *testing.T) {
+	db := localTestDB(t)
+	ctx := context.Background()
+	store := New(db)
+	if err := store.Enroll(ctx, dbScope, dbEnabled); err != nil {
+		t.Fatal(err)
+	}
+	poll(t, store, dbScope, fullListing())
+	poll(t, store, dbScope, fullListing("delivered", "pending"))
+	if _, err := db.Exec("UPDATE relay_notification_outbox SET delivered_at=clock_timestamp() WHERE item_id='delivered'"); err != nil {
+		t.Fatal(err)
+	}
+	// Simulate a corrupt saved preference in the disposable fixture.
+	if _, err := db.Exec(`UPDATE relay_poll_state SET preferences='{"enabled":true,"report_reasons":[" "]}'::jsonb`); err != nil {
+		t.Fatal(err)
+	}
+	if err := store.SetPreferences(ctx, dbScope, dbEnabled); !errors.Is(err, polling.ErrInvalid) {
+		t.Fatalf("corrupt preference enabled without review: %v", err)
+	}
+	if err := store.SetPreferences(ctx, dbScope, polling.Preferences{}); err != nil {
+		t.Fatalf("could not opt out of corrupted preferences: %v", err)
+	}
+	if countOutbox(t, db, dbScope, "AND delivered_at IS NOT NULL AND canceled_at IS NULL") != 1 ||
+		countOutbox(t, db, dbScope, "AND delivered_at IS NULL AND canceled_at IS NOT NULL") != 1 ||
+		countOutbox(t, db, dbScope, "AND delivered_at IS NULL AND canceled_at IS NULL") != 0 {
+		t.Fatal("opt-out failed to cancel only pending entries")
+	}
+	lease, err := store.Begin(ctx, dbScope)
+	if err != nil || lease.Preferences.Enabled || lease.Cursor == nil || len(lease.Cursor.IDs) != 2 {
+		t.Fatalf("opt-out corrupted cursor or preferences: %+v %v", lease, err)
+	}
+}
+
+func TestPostgresClaimSkipsLockedScope(t *testing.T) {
+	db := localTestDB(t)
+	ctx := context.Background()
+	store := New(db)
+	a := dbScope
+	a.AccountID = "first"
+	b := dbScope
+	b.AccountID = "second"
+	for _, scope := range []polling.Scope{a, b} {
+		if err := store.Enroll(ctx, scope, dbEnabled); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := db.Exec("UPDATE relay_poll_state SET next_due_at=clock_timestamp()-interval '1 minute' WHERE account_id='first'"); err != nil {
+		t.Fatal(err)
+	}
+	tx, err := db.BeginTx(ctx, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer tx.Rollback()
+	var account string
+	if err := tx.QueryRow("SELECT account_id FROM relay_poll_state WHERE account_id='first' FOR UPDATE").Scan(&account); err != nil {
+		t.Fatal(err)
+	}
+	claimCtx, cancel := context.WithTimeout(ctx, 3*time.Second)
+	defer cancel()
+	job, err := store.ClaimNext(claimCtx, polling.Queue, time.Minute)
+	if err != nil || job.Scope.AccountID != "second" {
+		t.Fatalf("locked scope blocked other due work: %+v %v", job, err)
+	}
+	if err := tx.Rollback(); err != nil {
+		t.Fatal(err)
+	}
+	other, err := store.ClaimNext(ctx, polling.Queue, time.Minute)
+	if err != nil || other.Scope.AccountID != "first" {
+		t.Fatalf("unlocked scope was lost: %+v %v", other, err)
+	}
+}

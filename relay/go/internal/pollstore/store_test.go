@@ -332,3 +332,18 @@ func TestOutboxBatchAffectedRowMismatchRollsBack(t *testing.T) {
 		}
 	}
 }
+
+func TestCorruptSavedPreferenceAllowsExplicitOptOut(t *testing.T) {
+	ctx := context.Background()
+	store, mock := mockStore(t)
+	for _, old := range []string{`broken`, `{"enabled":true,"report_reasons":[" "]}`} {
+		mock.ExpectBegin()
+		prefRead(mock).WillReturnRows(prefRows(old))
+		mock.ExpectExec("UPDATE relay_poll_state SET preferences").WithArgs("acct", "example", polling.Queue, `{"enabled":false}`).WillReturnResult(sqlmock.NewResult(0, 1))
+		mock.ExpectExec("UPDATE relay_notification_outbox").WithArgs("acct", "example", polling.Queue).WillReturnResult(sqlmock.NewResult(0, 1))
+		mock.ExpectCommit()
+		if err := store.SetPreferences(ctx, fixtureScope, polling.Preferences{}); err != nil {
+			t.Fatalf("explicit opt-out refused: %v", err)
+		}
+	}
+}

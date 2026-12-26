@@ -207,6 +207,11 @@ func NormalizePreferences(kind Kind, prefs Preferences) (Preferences, error) {
 		out.ReportReasons = append(out.ReportReasons, reason)
 	}
 	sort.Strings(out.ReportReasons)
+	// Unicode lowercase can increase UTF-8 length. Reject a rule that would
+	// satisfy the input bound but fail the same validation when read back.
+	if _, err := ValidateReportReasons(out.ReportReasons); err != nil {
+		return Preferences{}, err
+	}
 	return out, nil
 }
 
