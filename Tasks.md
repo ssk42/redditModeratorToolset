@@ -56,9 +56,9 @@
     - Implement migrations (golang-migrate or Prisma)
 
 11. **Polling Worker**
-    - Poll mod queue and modmail endpoints per user
-    - Track cursors to detect new events
-    - Apply filters from prefs
+    - Implemented and locally tested: queue page reader, deterministic complete-snapshot planner, per-scope preference filters, PostgreSQL cursor/outbox transaction, shared request budget, due-job claims and bounded retry scheduling.
+    - Remaining: authorized token/account enrollment, worker-process wiring, verified legacy modmail adapter, device fan-out and dispatch.
+    - See [Relay polling](docs/relay-polling.md) for semantics and release gates. The live worker is not enabled.
 
 12. **Push Notifications**
     - Integrate with APNs & FCM

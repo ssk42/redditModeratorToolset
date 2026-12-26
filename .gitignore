@@ -79,11 +79,14 @@ relay/go/*.out
 # Node / E2E (Playwright)
 e2e/node_modules/
 **/package-lock.json
+!e2e/package-lock.json
 **/yarn.lock
 **/pnpm-lock.yaml
 **/playwright-report/
 **/test-results/
 ~/.cache/ms-playwright/
+**/.auth/
+**/storage-state*.json
 
 # Local env files
 .env

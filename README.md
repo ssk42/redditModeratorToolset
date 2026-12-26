@@ -8,7 +8,7 @@ Cross-platform moderator companion for Reddit with an optional Relay service for
 - Docs at `docs/`
 - CI workflows at `.github/workflows/`
 
-See `architecture_reddit_moderator_toolset.md` for full architecture and `Tasks.md` for the POC plan.
+See `Architecture.md` for full architecture and `Tasks.md` for the POC plan.
 
 ## Flutter
 - Install deps: `flutter pub get`
@@ -22,16 +22,29 @@ Auth uses `flutter_appauth` + `flutter_secure_storage`. Update `features/auth/au
 - Build: `cd relay/go && go build ./...`
 - Test: `cd relay/go && go test ./...`
 - Run API locally: `cd relay/go && go run ./cmd/api`
-  - Health check: `curl http://localhost:8080/healthz`
+  - Health check: `curl http://127.0.0.1:8080/healthz`
+  - The development API binds to loopback by default. `RELAY_BIND_HOST` and `PORT` are explicit overrides.
+  - Health/version indicate liveness only. Registration, token linking, preferences and test push return **501 Not Implemented** until authenticated backend services exist.
+- Polling core, PostgreSQL fixture tests and deployment gates: [Relay polling](docs/relay-polling.md). The existing worker command remains a no-op.
 
 ## CI
 GitHub Actions are configured for Flutter and the Go relay in `.github/workflows/`.
 
-E2E browser smoke tests (Playwright) are available under `e2e/` and run in CI.
-To run locally:
+The default Playwright command now starts a fresh loopback-only Go relay and
+tests its HTTP contract without Reddit credentials or network access to Reddit:
+
+```sh
+cd e2e
+npm ci
+npx playwright install chromium
+npm test
 ```
-cd e2e && npm install && npx playwright install --with-deps && npx playwright test
-```
+
+Use `RELAY_E2E_PORT` if the default port 18080 is unavailable. The previous
+Reddit website checks remain separate under `npm run test:live` and must be
+explicitly authorized before use; never commit a real session storage file.
+The existing hosted workflow needs a separately reviewed update to use the
+local suite; see [CI notes](docs/relay-polling.md#ci-and-release-status).
 
 ## Diagrams
 See `docs/architecture_overview.mmd` for the Mermaid diagram of the system.

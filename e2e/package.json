@@ -6,7 +6,7 @@
   },
   "scripts": {
     "install:browsers": "npx playwright install --with-deps",
-    "test": "playwright test"
+    "test": "playwright test --config=playwright.local.config.ts",
+    "test:live": "playwright test --config=playwright.config.ts"
   }
 }
-
