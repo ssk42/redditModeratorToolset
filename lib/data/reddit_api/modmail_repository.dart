@@ -1,6 +1,7 @@
-import 'dart:convert';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:reddit_moderator_toolset/core/auth/reddit_token_shape.dart';
 import 'package:http/http.dart' as http;
+import 'package:reddit_moderator_toolset/data/reddit_api/reddit_api_error.dart';
 import 'package:reddit_moderator_toolset/features/auth/auth_provider.dart';
 
 class ModmailClient {
@@ -11,23 +12,28 @@ class ModmailClient {
   Future<List<Map<String, dynamic>>> fetchInbox({
     required String accessToken,
   }) async {
-    // New modmail v2 endpoint
-    final res = await _http.get(
-      Uri.parse('https://oauth.reddit.com/api/mod/conversations?limit=25'),
-      headers: {
-        'Authorization': 'Bearer $accessToken',
-        'User-Agent': 'modtoolset/0.1',
-      },
+    final body = await readRedditJson(
+      _http,
+      endpoint: Uri.parse(
+        'https://oauth.reddit.com/api/mod/conversations?limit=25',
+      ),
+      accessToken: accessToken,
     );
-    if (res.statusCode != 200) {
-      throw Exception('Failed to fetch modmail: ${res.statusCode}');
+    // A missing map or inconsistent ID cannot be silently treated as an empty
+    // inbox. The key is the canonical conversation identity.
+    final convs = body['conversations'];
+    if (convs is! Map<String, dynamic>) throw invalidRedditResponse;
+    final result = <Map<String, dynamic>>[];
+    for (final entry in convs.entries) {
+      final value = entry.value;
+      if (entry.key.isEmpty ||
+          value is! Map<String, dynamic> ||
+          (value['id'] != null && value['id'] != entry.key)) {
+        throw invalidRedditResponse;
+      }
+      result.add({...value, 'id': entry.key});
     }
-    final body = json.decode(res.body) as Map<String, dynamic>;
-    // Minimal normalization: list of conversations; structure simplified for UI
-    final convs = (body['conversations'] as Map<String, dynamic>? ?? {});
-    return convs.entries
-        .map((e) => {'id': e.key, ...(e.value as Map<String, dynamic>)})
-        .toList();
+    return result;
   }
 }
 
@@ -36,7 +42,9 @@ final modmailClientProvider = Provider<ModmailClient>((ref) => ModmailClient());
 final modmailInboxProvider =
     FutureProvider.autoDispose<List<Map<String, dynamic>>>((ref) async {
       final token = await ref.watch(authStateProvider.future);
-      if (token == null) return [];
+      if (!isRedditBearerToken(token)) {
+        throw const RedditApiException(RedditApiFailure.signInRequired);
+      }
       final client = ref.watch(modmailClientProvider);
-      return client.fetchInbox(accessToken: token);
+      return client.fetchInbox(accessToken: token!);
     });

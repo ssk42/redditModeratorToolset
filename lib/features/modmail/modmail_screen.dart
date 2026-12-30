@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:reddit_moderator_toolset/features/shared/reddit_load_problem.dart';
 import 'package:reddit_moderator_toolset/data/reddit_api/modmail_repository.dart';
 
 class ModmailScreen extends ConsumerWidget {
@@ -11,6 +12,7 @@ class ModmailScreen extends ConsumerWidget {
     return Scaffold(
       appBar: AppBar(title: const Text('Modmail')),
       body: inbox.when(
+        skipLoadingOnRefresh: false,
         data: (items) {
           if (items.isEmpty) {
             return const Center(child: Text('No conversations'));
@@ -26,7 +28,10 @@ class ModmailScreen extends ConsumerWidget {
           );
         },
         loading: () => const Center(child: CircularProgressIndicator()),
-        error: (e, st) => Center(child: Text('Error: $e')),
+        error: (e, st) => RedditLoadProblem(
+          error: e,
+          onRetry: () => ref.invalidate(modmailInboxProvider),
+        ),
       ),
     );
   }
