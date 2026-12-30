@@ -80,6 +80,7 @@ relay/go/*.out
 e2e/node_modules/
 **/package-lock.json
 !e2e/package-lock.json
+!relay/devvit/package-lock.json
 **/yarn.lock
 **/pnpm-lock.yaml
 **/playwright-report/

@@ -59,6 +59,7 @@
     - Implemented and locally tested: queue page reader, deterministic complete-snapshot planner, per-scope preference filters, PostgreSQL cursor/outbox transaction, shared request budget, due-job claims and bounded retry scheduling.
     - Remaining: authorized token/account enrollment, worker-process wiring, verified legacy modmail adapter, device fan-out and dispatch.
     - See [Relay polling](docs/relay-polling.md) for semantics and release gates. The live worker is not enabled.
+    - Migration checkpoint: a separate offline Devvit SDK rehearsal verifies bounded reads, per-source permissions, content-free wake state and shared installation quota against synthetic fixtures. External Data API registration/approval and an authorized Devvit playtest remain separate gates. See [Devvit migration](docs/devvit-migration.md).
 
 12. **Push Notifications**
     - Integrate with APNs & FCM

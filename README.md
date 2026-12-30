@@ -5,6 +5,7 @@ Cross-platform moderator companion for Reddit with an optional Relay service for
 ## Project Layout
 - Flutter app at repo root: `lib/`, `android/`, `ios/`, `macos/`, `web/`, `windows/`, `linux/`
 - Relay (Go) at `relay/go`
+- Offline Devvit migration rehearsal at `relay/devvit` (no registered app or deployment)
 - Docs at `docs/`
 - CI workflows at `.github/workflows/`
 
@@ -26,6 +27,19 @@ Auth uses `flutter_appauth` + `flutter_secure_storage`. Update `features/auth/au
   - The development API binds to loopback by default. `RELAY_BIND_HOST` and `PORT` are explicit overrides.
   - Health/version indicate liveness only. Registration, token linking, preferences and test push return **501 Not Implemented** until authenticated backend services exist.
 - Polling core, PostgreSQL fixture tests and deployment gates: [Relay polling](docs/relay-polling.md). The existing worker command remains a no-op.
+
+## Devvit migration rehearsal
+
+Reddit's [app registration notice](https://developers.reddit.com/app-registration)
+sets January 12, 2027 as the beginning of access removal for unregistered apps.
+A Devvit app is a different, installation-scoped platform, not a new legacy
+OAuth credential for the Flutter client. The current prototype exercises
+bounded queue/modmail reads, moderator permission checks, event coalescing and
+installation-scoped Redis using fabricated fixtures only. It never marks
+a sampled listing complete or sends a notification.
+
+See [the migration decision and test gates](docs/devvit-migration.md) and
+[the rehearsal package](relay/devvit/README.md).
 
 ## CI
 GitHub Actions are configured for Flutter and the Go relay in `.github/workflows/`.

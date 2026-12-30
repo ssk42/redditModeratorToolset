@@ -7,6 +7,11 @@ provision a database, register a device or deliver a push.
 
 ## Data flow
 
+The separately tested [Devvit migration rehearsal](devvit-migration.md) must not be
+adapted to this planner merely by copying its diagnostic IDs: every Devvit
+observation currently has `complete: false` because the SDK may omit rows and
+its live listing limits are not verified.
+
 1. An authorized account registry enrolls a specific internal account, subreddit
    and source. The registry, token refresh and device authorization are not
    implemented yet. Never expose the internal store directly to an HTTP caller.
