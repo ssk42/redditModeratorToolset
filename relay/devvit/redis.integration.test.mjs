@@ -401,3 +401,187 @@ test('local Redis: explicit revocation fences a stale quota reservation', { skip
     assert.equal(JSON.parse(await store.read(budgetKey(budgetScope))).status, 'revoked');
   });
 });
+
+import { Listing } from './node_modules/@devvit/reddit/models/Listing.js';
+import { privatePlaytestHandlers, pilotBudgetPolicy } from './.build/private-playtest-menu.js';
+import { queueTitle, queueBody, mailSubject, mailBody } from './.build/private-playtest.js';
+
+const privateConfig = Object.freeze({
+  ...budgetScope,
+  enabled: true,
+  appSlug: 'fixture-app',
+  subredditName: 'Fixture',
+  queuePostId: 't3_seed',
+  mailConversationId: 'mailseed',
+});
+const privateContext = Object.freeze({
+  appSlug: privateConfig.appSlug,
+  subredditId: privateConfig.subredditId,
+  subredditName: privateConfig.subredditName,
+  userId: 't2_testmod',
+});
+const privateMenu = { location: 'subreddit', targetId: privateConfig.subredditId };
+function privateFixtureSDK() {
+  const calls = [];
+  let mailPage = 0;
+  const user = { id: privateContext.userId, username: 'TestModerator' };
+  const owner = { id: privateConfig.subredditId, type: 'subreddit' };
+  return {
+    calls,
+    async getCurrentSubreddit() {
+      calls.push('community');
+      return {
+        id: privateConfig.subredditId,
+        name: privateConfig.subredditName,
+        type: 'private',
+        getModerators({ pageSize }) {
+          return new Listing({
+            pageSize,
+            fetch: async () => ({
+              children: [{ ...user, moderatorInfo: { modPermissions: ['all'] } }],
+            }),
+          });
+        },
+        getModQueue({ pageSize }) {
+          return new Listing({
+            pageSize,
+            fetch: async () => ({
+              children: [
+                {
+                  id: privateConfig.queuePostId,
+                  subredditId: privateConfig.subredditId,
+                  userReportReasons: ['SYNTHETIC_REPORT'],
+                  modReports: [],
+                },
+              ],
+            }),
+          });
+        },
+      };
+    },
+    async getUserById() {
+      return user;
+    },
+    async getPostById(id) {
+      calls.push('queue-post-detail');
+      return {
+        id,
+        subredditId: privateConfig.subredditId,
+        subredditName: privateConfig.subredditName,
+        title: queueTitle,
+        body: queueBody,
+      };
+    },
+    modMail: {
+      async getConversations() {
+        if (mailPage++ > 0) return { conversationIds: [], conversations: {} };
+        return {
+          conversationIds: [privateConfig.mailConversationId],
+          conversations: {
+            [privateConfig.mailConversationId]: { id: privateConfig.mailConversationId, owner },
+          },
+        };
+      },
+      async getConversation(options) {
+        calls.push('modmail-conversation');
+        assert.deepEqual(options, {
+          conversationId: privateConfig.mailConversationId,
+          markRead: false,
+        });
+        return {
+          conversation: {
+            id: privateConfig.mailConversationId,
+            owner,
+            subject: mailSubject,
+            conversationType: 'sr_user',
+            state: 'New',
+            isAuto: false,
+            isInternal: false,
+            objIds: [{ id: 'messageone', key: 'messages' }],
+            messages: {
+              messageone: {
+                id: 'messageone',
+                bodyMarkdown: mailBody,
+                isInternal: false,
+                author: { isMod: false, isParticipant: true },
+              },
+            },
+          },
+        };
+      },
+    },
+  };
+}
+test(
+  'local Redis: both private acceptance previews share real CAS credit, including exact details',
+  { skip },
+  async () => {
+    await fixture(async ({ plugin, store }) => {
+      const clock = () => 1;
+      const makeBudget = () => new InstallationBudget(store, budgetScope, pilotBudgetPolicy, clock);
+      const sdk = privateFixtureSDK();
+      const h = privatePlaytestHandlers(privateConfig, () => privateContext, sdk, makeBudget);
+      assert.equal(await h.install({ type: 'AppInstall' }), 'ready');
+      assert.equal(
+        (await h.menu('queue', privateMenu)).showForm.form.title,
+        'Queue fixture verified',
+      );
+      assert.equal(
+        (await h.menu('modmail', privateMenu)).showForm.form.title,
+        'Modmail fixture verified',
+      );
+      assert.deepEqual(
+        sdk.calls.filter((op) => op.endsWith('detail') || op.endsWith('conversation')),
+        ['queue-post-detail', 'modmail-conversation'],
+      );
+      const key = budgetKey(budgetScope);
+      const initial = JSON.parse(await store.read(key));
+      assert.equal(initial.creditMs, 5 * pilotBudgetPolicy.refillEveryMs);
+      // Neither surface gets an independent quota, including the new detail op.
+      const reservations = await Promise.all(
+        Array.from({ length: 20 }, (_, n) =>
+          makeBudget().reserve(n % 2 ? 'queue-post-detail' : 'modmail-conversation'),
+        ),
+      );
+      assert.equal(reservations.filter(Boolean).length, 5);
+      const final = await store.read(key);
+      assert.equal(JSON.parse(final).creditMs, 0);
+      assert.doesNotMatch(final, /t3_seed|mailseed|SYNTHETIC_REPORT|TestModerator/);
+      assert.equal(plugin.active.size, 0);
+    });
+  },
+);
+test(
+  'local Redis: lost acknowledgement on the new detail reservation cannot authorize a post read',
+  { skip },
+  async () => {
+    await fixture(async ({ plugin, store }) => {
+      const realBudget = new InstallationBudget(store, budgetScope, pilotBudgetPolicy, () => 1);
+      const sdk = privateFixtureSDK();
+      const h = privatePlaytestHandlers(
+        privateConfig,
+        () => privateContext,
+        sdk,
+        () => ({
+          provision: () => realBudget.provision(),
+          reserve: (op) => {
+            if (op === 'queue-post-detail') plugin.loseAck = true;
+            return realBudget.reserve(op);
+          },
+        }),
+      );
+      assert.equal(await h.install({ type: 'AppInstall' }), 'ready');
+      const result = await h.menu('queue', privateMenu);
+      assert.match(result.showToast.text, /not verified.*incomplete/);
+      assert.equal(result.showForm, undefined);
+      assert.ok(!sdk.calls.includes('queue-post-detail'));
+      // Redis may have committed the credit decrement, but it was not an
+      // authorization. No retry or fresh reservation after lost ACK.
+      assert.equal(
+        JSON.parse(await store.read(budgetKey(budgetScope))).creditMs,
+        (32 - 8) * pilotBudgetPolicy.refillEveryMs,
+      );
+      assert.equal(plugin.active.size, 0);
+    });
+  },
+);

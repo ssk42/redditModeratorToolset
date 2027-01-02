@@ -8,21 +8,30 @@
   "scripts": {
     "check": "tsc --project tsconfig.json --noEmit",
     "build": "tsc --project tsconfig.json",
-    "test": "npm run build && node --test *.test.mjs && vitest run sdk.integration.spec.mjs",
+    "test": "npm run build && node --test *.test.mjs && vitest run sdk.integration.spec.mjs private-playtest.sdk.spec.mjs",
     "test:redis": "npm run build && bash scripts/test-local-redis.sh",
-    "test:sdk": "npm run build && vitest run sdk.integration.spec.mjs",
-    "test:coverage": "npm run build && node --experimental-test-coverage --test-coverage-include='.build/*.js' --test-coverage-include='.build/*.mjs' --test-coverage-lines=90 --test-coverage-branches=85 --test *.test.mjs"
+    "test:sdk": "npm run build && vitest run sdk.integration.spec.mjs private-playtest.sdk.spec.mjs",
+    "test:coverage": "npm run build && node --experimental-test-coverage --test-coverage-include='.build/*.js' --test-coverage-include='.build/*.mjs' --test-coverage-lines=90 --test-coverage-branches=85 --test *.test.mjs",
+    "prepare:playtest": "npm run build && node scripts/prepare-private-playtest.mjs",
+    "verify:playtest": "npm run build && node scripts/verify-private-playtest.mjs"
   },
   "devDependencies": {
+    "@devvit/build-pack": "0.15.9",
+    "@devvit/public-api": "0.15.9",
     "@devvit/reddit": "0.15.9",
     "@devvit/redis": "0.15.9",
+    "@devvit/scheduler": "0.15.9",
     "@devvit/server": "0.15.9",
+    "@devvit/shared": "0.15.9",
+    "@devvit/shared-types": "0.15.9",
     "@devvit/test": "0.15.9",
+    "@types/node": "26.6.12",
     "ioredis": "5.7.0",
+    "rolldown": "1.6.0",
     "typescript": "7.1.2",
     "vitest": "4.1.12"
   },
   "engines": {
-    "node": ">=22"
+    "node": ">=22.12.0"
   }
 }

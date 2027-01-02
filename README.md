@@ -36,9 +36,13 @@ A Devvit app is a different, installation-scoped platform, not a new legacy
 OAuth credential for the Flutter client. The current prototype exercises
 bounded queue/modmail reads, moderator permission checks, event coalescing and
 installation-scoped Redis using fabricated fixtures only. It never marks
-a sampled listing complete or sends a notification.
+a sampled listing complete or sends a notification. The private playtest
+candidate now opens a fixed synthetic queue post and a modmail thread in two
+read-only moderator previews. The actual pinned SDK/server/BuildPack passes
+locally; an authenticated Reddit installation remains unverified.
 
-See [the migration decision and test gates](docs/devvit-migration.md) and
+See [the private playtest runbook](docs/devvit-private-playtest.md),
+[the migration decision and test gates](docs/devvit-migration.md) and
 [the rehearsal package](relay/devvit/README.md).
 
 ## CI

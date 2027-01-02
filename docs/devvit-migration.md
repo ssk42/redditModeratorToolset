@@ -1,6 +1,6 @@
 # Moderator Toolset: Reddit access and Devvit migration decision
 
-Status: **offline SDK rehearsal**, December 30, 2026. The Flutter app and Go
+Status: **offline SDK rehearsal and private playtest candidate**, January 2, 2027. The Flutter app and Go
 relay remain unchanged by this Devvit package. No production app, account access,
 native or Reddit push delivery, or external bridge has been established.
 
@@ -110,6 +110,19 @@ The pinned Devvit Web SDK is 0.15.9.
    pinned SDK transaction decoder. It tests racing claims, late hints,
    revocations, shared budgets, cooldown, and ambiguous acknowledgements,
    without any hosted Redis or Reddit connection.
+
+## January 2 private acceptance candidate
+
+The [private playtest runbook](devvit-private-playtest.md) proves the two core
+read-only workflows through the actual pinned SDK and generated server, with a
+private installation binding, exact synthetic post/participant thread,
+permission rechecks, conservative list/detail budgets and a read-only preview.
+The actual CLI BuildPack and UI transformer accept the local candidate. The
+menu adapter never presents unavailable or denied data as an empty inbox.
+There is no app registration, external integration, live subreddit test or
+production deployment; the named private app, subreddit, exact seeds and
+authorized account must be confirmed before a live test. The check remains
+positive evidence about one known record only, **not full inbox coverage**.
 
 ## Production gates (not implemented)
 

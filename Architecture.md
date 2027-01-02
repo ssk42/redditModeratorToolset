@@ -1,6 +1,6 @@
 # Architecture.md — Reddit Moderator Toolset
 
-> **Migration checkpoint (Dec 2026):** the architecture below describes the intended native Flutter + optional relay design, not verified current Reddit access. The [Devvit migration rehearsal](docs/devvit-migration.md) documents the separate installation-scoped option and release/consent gates; Devvit is not a replacement OAuth credential for the native app. Neither service is deployed by the rehearsal.
+> **Migration checkpoint (Jan 2027):** the architecture below describes the intended native Flutter + optional relay design, not verified current Reddit access. The [Devvit migration rehearsal](docs/devvit-migration.md) documents the separate installation-scoped option and release/consent gates; Devvit is not a replacement OAuth credential for the native app. The [private playtest candidate](docs/devvit-private-playtest.md) proves two fixed read-only fixtures locally, not production access. Neither service is deployed by the rehearsal.
 
 ## 1) Overview
 A cross-platform moderator companion for Reddit focused on speed, reliability, and “one-tap” access to the mod queue and modmail. Primary target: **Flutter** for iOS/Android/macOS/Windows. Optional lightweight **Relay Service** supports reliable push notifications, digests, and rate-limit aggregation.

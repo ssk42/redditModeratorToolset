@@ -47,6 +47,7 @@ const operations = new Set([
   'moderator-page',
   'moderator-user-data',
   'modmail-conversation',
+  'queue-post-detail',
 ]);
 const object = (v: unknown): v is Record<string, unknown> =>
   v !== null && typeof v === 'object' && !Array.isArray(v);

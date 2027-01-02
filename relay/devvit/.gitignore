@@ -1,2 +1,6 @@
 node_modules/
 .build/
+
+# Operator configuration and generated bundles contain private fixture IDs.
+.playtest-build/
+private-fixture.local.json

@@ -1,14 +1,17 @@
 # Devvit migration rehearsal (offline)
 
 This private package is an SDK integration experiment for the Moderator Toolset.
-It is **not an installable Devvit app**. There is no `devvit.json`, external
-endpoint, app slug registration, CLI execution, credential provider, scheduler
+It has an **offline-only private playtest candidate builder**, not a registered
+or installed app. There is no committed `devvit.json`, external endpoint, app
+slug registration, authenticated CLI execution, credential provider, scheduler
 registration, live Reddit connection, account data, durable content store,
-notification send, or production deployment.
+notification send, or production deployment. See the
+[private playtest runbook](../../docs/devvit-private-playtest.md) for the two
+fixture previews and the separately authorized live gate.
 
 ## Run the actual package tests
 
-Use Node 22 (the project pins that major), with the committed lockfile:
+Use Node 22.12+ (the project pins Node 22), with the committed lockfile:
 
 ```sh
 npm ci --ignore-scripts
@@ -20,7 +23,10 @@ npm test
 deterministic Node fixtures plus the official Devvit in-memory test harness.
 The harness intercepts SDK calls; moderation and modmail RPCs are explicitly
 replaced with synthetic responses because the stock mocks do not implement
-those capabilities. No HTTP or Reddit login is needed.
+those capabilities. No Reddit login or outbound HTTP is needed. The private
+playtest gates exercise the pinned SDK's actual local HTTP wrapper, bundled
+CommonJS server, BuildPack packaging and read-only UI effect transformer;
+HTTP tests use disposable loopback only.
 
 For the optional real Redis concurrency gate, install Redis locally from a
 trusted distribution first, then run:
@@ -50,8 +56,12 @@ its real transaction limits.
 | `wake-state.ts` | Content-free durable dirty bit, fenced lease, retries/cooldown, explicit epoch lifecycle and policy pin. |
 | `read-budget.ts` | One shared per-installation token budget for both sources and permission reads; integer time credit, fail-closed CAS and cooldown. |
 | `redis-store.ts` | SDK installation-only, bound storage keys; positive acknowledgement required for a claim or quota reservation. |
+| `private-playtest.ts` | Exact fixed synthetic post/thread observation and detail read, private community, fresh permission checks, no full listing claim. |
+| `private-playtest-menu.ts`, `private-playtest-http.ts`, `private-playtest-app.ts` | Two internal read-only menu previews, disabled form fields, no-op close, bounded body/deadline, explicit scoped quota initialization. |
+| `scripts/prepare-private-playtest.mjs`, `scripts/verify-private-playtest.mjs` | Deterministic local-only candidate build and independent scope, hash, file, syntax and CLI-override preflight. |
 
-No worker calls these modules in a real app. In particular, the diagnostic
+No real app or worker has been installed or activated. The optional pilot only
+shows the fixed verified synthetic marker, not raw source data or inbox totals. In particular, the diagnostic
 observation's `complete` field is always false. The existing Go planner rejects
 an incomplete listing; do not reinterpret a sample or trigger as complete.
 

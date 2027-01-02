@@ -26,7 +26,8 @@ export type ReadBudget = {
       | 'current-user-details'
       | 'moderator-page'
       | 'moderator-user-data'
-      | 'modmail-conversation',
+      | 'modmail-conversation'
+      | 'queue-post-detail',
   ): Promise<boolean>;
 };
 type ModeratorListing = {
