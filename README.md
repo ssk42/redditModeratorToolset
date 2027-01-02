@@ -66,3 +66,26 @@ local suite; see [CI notes](docs/relay-polling.md#ci-and-release-status).
 
 ## Diagrams
 See `docs/architecture_overview.mmd` for the Mermaid diagram of the system.
+
+### Optional compiled Flutter web smoke gate
+
+This is separate from the relay browser suite and does not make web an
+approved delivery platform. With the pinned Flutter SDK and locked pub
+dependencies already resolved, run from a disposable checkout:
+
+```sh
+cd e2e
+npm ci
+npx playwright install chromium
+npm run test:flutter-web
+```
+
+The command builds a fresh release-mode web fixture using the explicit
+placeholder client ID and relay disabled, in a disposable output directory.
+It serves only on loopback using an isolated browser context and blocks every
+external request, including optional Flutter font fallback. It verifies that
+the signed-out queue and mail deep links go to authentication and that clicking
+sign-in shows the local configuration warning without an OAuth popup or
+Reddit request. `FLUTTER_BIN` and `PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH` can point
+to verified local tools. This is **not** a real Reddit login, native platform
+build, browser release, or deployment.
