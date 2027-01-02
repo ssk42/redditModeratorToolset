@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:reddit_moderator_toolset/features/shared/reddit_load_problem.dart';
+import 'package:reddit_moderator_toolset/features/shared/reddit_listing_notice.dart';
 import 'package:reddit_moderator_toolset/data/reddit_api/modqueue_repository.dart';
 
 class ModqueueScreen extends ConsumerWidget {
@@ -15,12 +16,17 @@ class ModqueueScreen extends ConsumerWidget {
         skipLoadingOnRefresh: false,
         data: (items) {
           if (items.isEmpty) {
-            return const Center(child: Text('No items'));
+            return const Center(
+              child: SingleChildScrollView(
+                child: RedditListingNotice(emptyTitle: 'No items returned'),
+              ),
+            );
           }
           return ListView.builder(
-            itemCount: items.length,
+            itemCount: items.length + 1,
             itemBuilder: (context, i) {
-              final data = items[i]['data'] as Map<String, dynamic>?;
+              if (i == 0) return const RedditListingNotice();
+              final data = items[i - 1]['data'] as Map<String, dynamic>?;
               final title =
                   data?['title']?.toString() ??
                   data?['subject']?.toString() ??

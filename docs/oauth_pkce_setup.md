@@ -25,3 +25,19 @@ flutter run -d macos \
 ### Access errors
 
 The native client distinguishes an unavailable session (401), denied access (403), rate limiting (429), temporary/network failure, and malformed success responses. A missing token or error-shaped response never claims an empty queue. No automatic retries or alternate API origins are attempted. Validate the actual approved scope before real sign-in; the regression tests use synthetic auth and HTTP fixtures only.
+
+## One-response native moderation views
+
+The native client has no new legacy endpoints or pagination calls. The queue
+checks the documented Listing cursor and optional count; an empty page with
+no explicit terminal cursor, a continuing cursor, duplicate known IDs or
+contradictory count is unavailable rather than empty. Modmail reconciles
+Reddit's ordered conversation IDs against the exact conversation map; missing,
+extra, duplicate, malformed or mismatched entries are unavailable. Returned
+rows follow the server ID order. Both views explicitly label a single response,
+not a fully verified inbox. Synthetic widget tests cover late old-account
+responses during sign-out/sign-in and a delayed secure-storage token read.
+These are native hardening steps, not confirmation of Reddit access or a
+replacement for the approved private Devvit playtest. See
+[Reddit Listing documentation](https://www.reddit.com/dev/api/) and
+[the SDK conversation response contract](https://developers.reddit.com/docs/api/redditapi/models/type-aliases/GetConversationsResponse).

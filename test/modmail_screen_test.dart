@@ -13,9 +13,10 @@ void main() {
     final mockClient = MockClient((req) async {
       return http.Response(
         json.encode({
+          'conversationIds': ['x', 'y'],
           'conversations': {
-            't1_x': {'subject': 'Subject X'},
-            't1_y': {'subject': 'Subject Y'},
+            'x': {'subject': 'Subject X'},
+            'y': {'subject': 'Subject Y'},
           },
         }),
         200,

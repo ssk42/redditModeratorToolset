@@ -224,14 +224,14 @@ void main() {
   );
 
   testWidgets(
-    'home opens actual modmail; verified empty inbox remains usable',
+    'home opens actual modmail; structurally empty response remains usable',
     (tester) async {
       final auth = _FixtureAuth('fixture-token');
       var calls = 0;
       final mail = MockClient((req) async {
         calls++;
         expect(req.headers['Authorization'], 'Bearer fixture-token');
-        return http.Response('{"conversations":{}}', 200);
+        return http.Response('{"conversationIds":[],"conversations":{}}', 200);
       });
       await tester.pumpWidget(
         ProviderScope(
@@ -247,7 +247,7 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('Modmail'));
       await tester.pumpAndSettle();
-      expect(find.text('No conversations'), findsOneWidget);
+      expect(find.text('No conversations returned'), findsOneWidget);
       expect(calls, 1);
     },
   );
@@ -259,7 +259,7 @@ void main() {
       final seen = <String?>[];
       final queue = MockClient((req) async {
         seen.add(req.headers['Authorization']);
-        return http.Response('{"data":{"children":[]}}', 200);
+        return http.Response('{"data":{"children":[],"after":null}}', 200);
       });
       await tester.pumpWidget(
         ProviderScope(

@@ -4,6 +4,8 @@ import 'package:http/http.dart' as http;
 import 'package:reddit_moderator_toolset/data/reddit_api/reddit_api_error.dart';
 import 'package:reddit_moderator_toolset/features/auth/auth_provider.dart';
 
+final _conversationId = RegExp(r'^[a-z0-9]{1,120}$');
+
 class ModmailClient {
   ModmailClient({http.Client? httpClient})
     : _http = httpClient ?? http.Client();
@@ -19,19 +21,36 @@ class ModmailClient {
       ),
       accessToken: accessToken,
     );
-    // A missing map or inconsistent ID cannot be silently treated as an empty
-    // inbox. The key is the canonical conversation identity.
+    // Reddit supplies an ordered list of conversation IDs and a map. Reconcile
+    // them exactly: an omitted/extra map entry, missing ordering, or duplicate
+    // ID could otherwise make an incomplete response look empty or reorder mail.
     final convs = body['conversations'];
-    if (convs is! Map<String, dynamic>) throw invalidRedditResponse;
+    final ids = body['conversationIds'];
+    if (convs is! Map<String, dynamic> ||
+        ids is! List ||
+        convs.length != ids.length) {
+      throw invalidRedditResponse;
+    }
+    final after = body['after'];
+    if (after != null &&
+        (after is! String || !_conversationId.hasMatch(after) || ids.isEmpty)) {
+      throw invalidRedditResponse;
+    }
     final result = <Map<String, dynamic>>[];
-    for (final entry in convs.entries) {
-      final value = entry.value;
-      if (entry.key.isEmpty ||
-          value is! Map<String, dynamic> ||
-          (value['id'] != null && value['id'] != entry.key)) {
+    final seen = <String>{};
+    for (final id in ids) {
+      if (id is! String ||
+          !_conversationId.hasMatch(id) ||
+          !seen.add(id) ||
+          !convs.containsKey(id)) {
         throw invalidRedditResponse;
       }
-      result.add({...value, 'id': entry.key});
+      final value = convs[id];
+      if (value is! Map<String, dynamic> ||
+          (value['id'] != null && value['id'] != id)) {
+        throw invalidRedditResponse;
+      }
+      result.add({...value, 'id': id});
     }
     return result;
   }

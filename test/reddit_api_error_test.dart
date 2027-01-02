@@ -121,8 +121,8 @@ void main() {
     final client = MockClient(
       (req) async => http.Response(
         req.url.path.endsWith('modqueue')
-            ? '{"data":{"children":[]}}'
-            : '{"conversations":{}}',
+            ? '{"data":{"children":[],"after":null}}'
+            : '{"conversationIds":[],"conversations":{}}',
         200,
       ),
     );
@@ -157,6 +157,7 @@ void main() {
                     },
                   })
                 : jsonEncode({
+                    'conversationIds': ['abc'],
                     'conversations': {
                       'abc': {'id': 'abc', 'subject': 'mañana 🌤'},
                     },
