@@ -8,83 +8,65 @@ import (
 	"testing"
 )
 
-func TestDeviceRegisterHandler_AllowsPostOnly(t *testing.T) {
-	// Method not allowed
-	req := httptest.NewRequest(http.MethodGet, "/devices/register", nil)
-	w := httptest.NewRecorder()
-	DeviceRegisterHandler(w, req)
-	if w.Code != http.StatusMethodNotAllowed {
-		t.Fatalf("expected 405, got %d", w.Code)
-	}
+// Credentials and request payloads must not be interpreted or accepted before
+// the authenticated backend exists.
+type unreadableBody struct{ t *testing.T }
 
-	// Success path
-	req = httptest.NewRequest(http.MethodPost, "/devices/register", strings.NewReader(`{"platform":"ios"}`))
-	w = httptest.NewRecorder()
-	DeviceRegisterHandler(w, req)
-	if w.Code != http.StatusOK {
-		t.Fatalf("expected 200, got %d", w.Code)
-	}
-	var body map[string]string
-	_ = json.Unmarshal(w.Body.Bytes(), &body)
-	if body["status"] != "accepted" {
-		t.Fatalf("unexpected body: %v", body)
+func (b unreadableBody) Read([]byte) (int, error) {
+	b.t.Fatal("unimplemented endpoint attempted to read request body")
+	return 0, nil
+}
+func (unreadableBody) Close() error { return nil }
+
+func TestUnimplementedRelayRoutesNeverReportSuccess(t *testing.T) {
+	router := NewRouter()
+	for _, tc := range []struct {
+		method string
+		path   string
+	}{
+		{http.MethodPost, "/devices/register"},
+		{http.MethodPost, "/oauth/link"},
+		{http.MethodGet, "/prefs"},
+		{http.MethodPut, "/prefs"},
+		{http.MethodPost, "/debug/test-push"},
+	} {
+		t.Run(tc.method+" "+tc.path, func(t *testing.T) {
+			request := httptest.NewRequest(tc.method, tc.path, unreadableBody{t})
+			request.Header.Set("Authorization", "Bearer SYNTHETIC_PRIVATE_TOKEN")
+			response := httptest.NewRecorder()
+			router.ServeHTTP(response, request)
+			if response.Code != http.StatusNotImplemented || response.Header().Get("Cache-Control") != "no-store" ||
+				response.Header().Get("Content-Type") != "application/json" {
+				t.Fatalf("wrong unimplemented response: status=%d headers=%v", response.Code, response.Header())
+			}
+			var payload map[string]any
+			if err := json.Unmarshal(response.Body.Bytes(), &payload); err != nil {
+				t.Fatal(err)
+			}
+			if payload["code"] != "not_implemented" || payload["error"] == nil || payload["status"] != nil || payload["prefs"] != nil ||
+				strings.Contains(response.Body.String(), "SYNTHETIC_PRIVATE_TOKEN") {
+				t.Fatal("fake success or credential in response")
+			}
+		})
 	}
 }
 
-func TestOAuthLinkHandler_AllowsPostOnly(t *testing.T) {
-	req := httptest.NewRequest(http.MethodGet, "/oauth/link", nil)
-	w := httptest.NewRecorder()
-	OAuthLinkHandler(w, req)
-	if w.Code != http.StatusMethodNotAllowed {
-		t.Fatalf("expected 405, got %d", w.Code)
-	}
-
-	req = httptest.NewRequest(http.MethodPost, "/oauth/link", strings.NewReader(`{}`))
-	w = httptest.NewRecorder()
-	OAuthLinkHandler(w, req)
-	if w.Code != http.StatusOK {
-		t.Fatalf("expected 200, got %d", w.Code)
-	}
-}
-
-func TestPrefsHandler_GetAndPut(t *testing.T) {
-	// GET
-	req := httptest.NewRequest(http.MethodGet, "/prefs", nil)
-	w := httptest.NewRecorder()
-	PrefsHandler(w, req)
-	if w.Code != http.StatusOK {
-		t.Fatalf("expected 200, got %d", w.Code)
-	}
-
-	// PUT
-	req = httptest.NewRequest(http.MethodPut, "/prefs", strings.NewReader(`{"prefs":{}}`))
-	w = httptest.NewRecorder()
-	PrefsHandler(w, req)
-	if w.Code != http.StatusOK {
-		t.Fatalf("expected 200, got %d", w.Code)
-	}
-
-	// Method not allowed
-	req = httptest.NewRequest(http.MethodPost, "/prefs", strings.NewReader(`{}`))
-	w = httptest.NewRecorder()
-	PrefsHandler(w, req)
-	if w.Code != http.StatusMethodNotAllowed {
-		t.Fatalf("expected 405, got %d", w.Code)
-	}
-}
-
-func TestDebugTestPushHandler_AllowsPostOnly(t *testing.T) {
-	req := httptest.NewRequest(http.MethodGet, "/debug/test-push", nil)
-	w := httptest.NewRecorder()
-	DebugTestPushHandler(w, req)
-	if w.Code != http.StatusMethodNotAllowed {
-		t.Fatalf("expected 405, got %d", w.Code)
-	}
-
-	req = httptest.NewRequest(http.MethodPost, "/debug/test-push", strings.NewReader(`{}`))
-	w = httptest.NewRecorder()
-	DebugTestPushHandler(w, req)
-	if w.Code != http.StatusOK {
-		t.Fatalf("expected 200, got %d", w.Code)
+func TestRelayRoutesMethodNotAllowed(t *testing.T) {
+	router := NewRouter()
+	for _, tc := range []struct{ path, method, allow string }{
+		{"/devices/register", http.MethodGet, http.MethodPost},
+		{"/oauth/link", http.MethodGet, http.MethodPost},
+		{"/prefs", http.MethodPost, "GET, PUT"},
+		{"/debug/test-push", http.MethodGet, http.MethodPost},
+	} {
+		response := httptest.NewRecorder()
+		router.ServeHTTP(response, httptest.NewRequest(tc.method, tc.path, nil))
+		if response.Code != http.StatusMethodNotAllowed || response.Header().Get("Allow") != tc.allow {
+			t.Fatalf("%s: wrong method response %d %q", tc.path, response.Code, response.Header().Get("Allow"))
+		}
+		var payload apiError
+		if err := json.Unmarshal(response.Body.Bytes(), &payload); err != nil || payload.Code != "method_not_allowed" {
+			t.Fatalf("bad error payload: %+v %v", payload, err)
+		}
 	}
 }

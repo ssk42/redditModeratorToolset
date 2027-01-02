@@ -6,22 +6,50 @@ on:
   pull_request:
     branches: [ main ]
 
+permissions:
+  contents: read
+
 jobs:
   build:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
+    # Disposable isolated fixture database, never a real relay database.
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: fixtureuser
+          POSTGRES_PASSWORD: fixture-local-ci
+          POSTGRES_DB: relay_test_ci
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U fixtureuser -d relay_test_ci"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    env:
+      RELAY_TEST_POSTGRES_DSN: postgres://fixtureuser:fixture-local-ci@127.0.0.1:5432/relay_test_ci?sslmode=disable
+      GOTOOLCHAIN: local
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - name: Set up Go
         uses: actions/setup-go@v5
         with:
           go-version: '1.25.0'
-      - name: Tidy and build
+          cache-dependency-path: relay/go/go.sum
+      - name: Verify, tidy and build
         run: |
+          go mod verify
           go mod tidy
+          git diff --exit-code -- go.mod go.sum
           go build ./...
+          go vet ./...
         working-directory: relay/go
-      - name: Run tests
-        run: go test -coverprofile=coverage.out ./...
+      - name: Run race and isolated database tests
+        run: go test -race -coverprofile=coverage.out ./...
         working-directory: relay/go
       - name: Enforce coverage threshold
         run: |
@@ -29,4 +57,3 @@ jobs:
           echo "Coverage: ${pct}%"
           awk -v p="$pct" 'BEGIN { if (p+0 < 75) { print "Coverage below 75%: " p "%"; exit 1 } }'
         working-directory: relay/go
-

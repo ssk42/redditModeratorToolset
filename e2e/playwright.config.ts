@@ -9,8 +9,10 @@ export default defineConfig({
   timeout: 30_000,
   use: {
     baseURL: 'https://www.reddit.com',
-    ignoreHTTPSErrors: true,
-    trace: 'on-first-retry',
+    ignoreHTTPSErrors: false,
+    trace: 'off',
+    screenshot: 'off',
+    video: 'off',
     storageState,
   },
   projects: [

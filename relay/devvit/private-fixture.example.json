@@ -1,0 +1,10 @@
+{
+  "enabled": false,
+  "appSlug": "qa-example",
+  "installationKey": "qa-example-install",
+  "epoch": "qa-example-v1",
+  "subredditId": "t5_fixture",
+  "subredditName": "Fixture",
+  "queuePostId": "t3_seed",
+  "mailConversationId": "mailseed"
+}
