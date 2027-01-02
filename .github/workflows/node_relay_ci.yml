@@ -6,20 +6,32 @@ on:
   pull_request:
     branches: [ main ]
 
+permissions:
+  contents: read
+
 jobs:
   build:
-    if: ${{ hashFiles('relay/node/package.json') != '' }}
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: '22'
-      - name: Install dependencies
-        run: npm ci
-        working-directory: relay/node
-      - name: Run tests
+          node-version: '22.24.0'
+      # The actual Node package is the offline Devvit SDK fixture. There is
+      # no relay/node package to conditionally skip after workflow evaluation.
+      - name: Install locked Devvit fixture dependencies
+        run: npm ci --ignore-scripts
+        working-directory: relay/devvit
+      - name: Check types
+        run: npm run check
+        working-directory: relay/devvit
+      - name: Run SDK, packaging and local acceptance tests
         run: npm test
-        working-directory: relay/node
-
+        working-directory: relay/devvit
+      - name: Enforce fixture coverage
+        run: npm run test:coverage
+        working-directory: relay/devvit

@@ -6,26 +6,38 @@ on:
   pull_request:
     branches: [ main ]
 
+permissions:
+  contents: read
+
 jobs:
   build:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      FLUTTER_SUPPRESS_ANALYTICS: 'true'
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - name: Set up Flutter
         uses: subosito/flutter-action@v2
         with:
-          flutter-version: '3.32'
-      - name: Install lcov
-        run: sudo apt-get update && sudo apt-get install -y lcov
-      - name: Install dependencies
-        run: flutter pub get
+          flutter-version: '3.32.8'
+      - name: Install locked dependencies
+        run: flutter pub get --enforce-lockfile
       - name: Analyze code
-        run: flutter analyze
+        run: flutter analyze --no-pub
       - name: Run tests
-        run: flutter test --coverage
+        run: flutter test --no-pub --coverage
       - name: Enforce coverage threshold
         run: |
-          pct=$(lcov --summary coverage/lcov.info | awk '/lines/ {print $2}' | sed 's/%//')
-          echo "Coverage: ${pct}%"
-          awk -v p="$pct" 'BEGIN { if (p+0 < 75) { print "Coverage below 75%: " p "%"; exit 1 } }'
-
+          awk -F: '
+            /^LF:/ { found += $2 }
+            /^LH:/ { hit += $2 }
+            END {
+              if (found <= 0) { print "No coverage records"; exit 1 }
+              pct = 100 * hit / found
+              printf "Coverage: %.2f%%\n", pct
+              if (pct < 75) { print "Coverage below 75%"; exit 1 }
+            }
+          ' coverage/lcov.info

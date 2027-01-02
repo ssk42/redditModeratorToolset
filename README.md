@@ -61,8 +61,9 @@ npm test
 Use `RELAY_E2E_PORT` if the default port 18080 is unavailable. The previous
 Reddit website checks remain separate under `npm run test:live` and must be
 explicitly authorized before use; never commit a real session storage file.
-The existing hosted workflow needs a separately reviewed update to use the
-local suite; see [CI notes](docs/relay-polling.md#ci-and-release-status).
+This review branch proposes the loopback browser workflow and actual Devvit
+fixture gate, with no Reddit credentials or live website checks in CI. Hosted
+execution is not yet verified; see [CI notes](docs/relay-polling.md#ci-and-release-status).
 
 ## Diagrams
 See `docs/architecture_overview.mmd` for the Mermaid diagram of the system.

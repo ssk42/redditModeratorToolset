@@ -149,17 +149,28 @@ are liveness checks, not a claim of delivery readiness.
 
 ## CI and release status
 
-The existing Go gate still requires at least 75% statement coverage. Keep all
-standard gates; no special exemption or deployment from this branch. The
-repository's existing website-smoke workflow had no committed npm lock and
-uses a secret expression directly in a step condition. The separate Node relay
-workflow uses `hashFiles` before checkout at job level. The website smoke tests Reddit
-itself rather than the local service. The lock and local suite are source
-changes; a separately reviewed workflow update should run the local suite by
-default, set up Go, and explicitly isolate any approved live website checks.
-A PostgreSQL service can run the opt-in integration suite in the Go job. Do not
-enable authenticated live testing or attach traces with session data without
-separate authorization and a privacy review.
+The Go and Flutter gates retain their 75% coverage requirements. This review
+proposal corrects two reproducible workflow-validation errors: a secret
+expression directly in the browser step condition and a job-level
+`hashFiles` condition for a nonexistent Node relay package. A local
+`actionlint` run rejects the old definitions and accepts the proposed ones.
+The prior push checks failed before any jobs started; this repair is not a
+claim that GitHub-hosted tests have run.
+
+The proposed browser job runs only the locked loopback suite with Go and
+Node installed; live Reddit tests remain explicit and separate. The Node
+gate targets the actual `relay/devvit` package, including SDK, BuildPack and
+synthetic acceptance tests. Go runs race tests with a disposable PostgreSQL
+17 service named `relay_test_ci` and test-only credentials, never production.
+Flutter pins the verified SDK patch, enforces the lockfile, analyzes, tests
+and checks coverage. All use standard Ubuntu runners with read-only repository
+permissions, no deployment or credential-dependent Reddit tests.
+
+The equivalent local test paths passed using the pinned tools and isolated
+Redis/PostgreSQL/browser fixtures. Hosted execution, protection rules and
+native platform builds still need verification. Do not enable authenticated
+live testing or attach traces with session data without separate authorization
+and a privacy review.
 
 Before a production worker can be activated:
 

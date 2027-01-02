@@ -159,9 +159,10 @@ positive evidence about one known record only, **not full inbox coverage**.
   installation. Test permission loss, uninstall/reinstall, revocation,
   duplicate/out-of-order triggers, scheduler recovery, consent, output
   redaction and actual approved data lifecycle.
-- Pass normal native, Go, browser, Devvit and hosted CI gates. The original
-  invalid workflow definitions remain a separate proposed change; the
-  rehearsal package has normal local npm gates without deploying an app.
+- Pass normal native, Go, browser, Devvit and hosted CI gates. The separate
+  CI repair proposal replaces the invalid Node and browser definitions with
+  local Devvit and relay fixture gates; hosted execution remains unverified.
+  The rehearsal package has normal local npm gates without deploying an app.
 
 ## Safe fallback for the native client
 
